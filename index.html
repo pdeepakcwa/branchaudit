@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AuditPro v17 | SBA Full Compliance Suite</title>
+    <style>
+        :root { --p: #0f172a; --a: #2563eb; --bg: #f8fafc; --b: #e2e8f0; --text: #334155; --err: #dc2626; --ok: #10b981; }
+        * { box-sizing: border-box; }
+        body { font-family: 'Inter', system-ui, sans-serif; margin: 0; background: var(--bg); color: var(--text); font-size: 12px; height: 100vh; display: flex; flex-direction: column; }
+        
+        header { background: var(--p); color: white; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--a); }
+        nav { background: white; border-bottom: 1px solid var(--b); display: flex; padding: 0 15px; overflow-x: auto; gap: 5px; position: sticky; top: 0; z-index: 100; }
+        .nav-btn { padding: 12px 18px; border: none; background: none; cursor: pointer; color: #64748b; font-weight: 600; border-bottom: 3px solid transparent; white-space: nowrap; }
+        .nav-btn.active { color: var(--a); border-bottom-color: var(--a); background: #eff6ff; }
+
+        .kpi-bar { background: white; padding: 12px 25px; display: flex; gap: 40px; border-bottom: 1px solid var(--b); flex-wrap: wrap; }
+        .kpi { border-left: 3px solid var(--b); padding-left: 15px; min-width: 120px; }
+        .kpi span { font-size: 9px; text-transform: uppercase; color: #94a3b8; font-weight: 800; }
+        .kpi div { font-size: 1.2rem; font-weight: 700; color: var(--p); }
+
+        .workspace { flex: 1; overflow-y: auto; padding: 20px; }
+        .view { display: none; max-width: 1600px; margin: auto; }
+        .view.active { display: block; }
+
+        .card { background: white; border: 1px solid var(--b); border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); overflow: hidden; margin-bottom: 20px; }
+        .section-h { background: #f8fafc; padding: 10px 15px; font-weight: 700; border-bottom: 1px solid var(--b); display: flex; justify-content: space-between; align-items: center; }
+        
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #f1f5f9; border: 1px solid var(--b); padding: 8px; font-size: 10px; color: #475569; text-align: left; }
+        td { border: 1px solid var(--b); padding: 0; vertical-align: middle; }
+        
+        .cell { width: 100%; height: 100%; border: none; padding: 8px; outline: none; font-size: 12px; background: transparent; }
+        .cell:focus { background: #fff; box-shadow: inset 0 0 0 2px var(--a); }
+        .read-only { background: #f9fafb; color: #64748b; font-weight: 600; padding: 8px; }
+
+        .btn { padding: 6px 12px; border-radius: 4px; border: 1px solid var(--b); background: white; cursor: pointer; font-weight: 600; font-size: 11px; }
+        .btn-p { background: var(--a); color: white; border: none; }
+
+        /* LFAR Specific */
+        .lfar-row { border-bottom: 1px solid var(--b); padding: 15px; display: grid; grid-template-columns: 2fr 100px 3fr 40px; gap: 15px; align-items: start; }
+        .lfar-row:hover { background: #f8fafc; }
+        select.cell { border: 1px solid var(--b); border-radius: 4px; height: 30px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div style="font-weight: 800; font-size: 1.1rem;">AUDITPRO <span style="color:var(--a)">v17</span></div>
+    <div style="display: flex; gap: 10px;">
+        <button class="btn" style="background:var(--ok); color:white; border:none;" onclick="saveData()">💾 SAVE WORKPAPERS</button>
+        <button class="btn" onclick="exportData()">📤 EXPORT</button>
+    </div>
+</header>
+
+<nav>
+    <button class="nav-btn active" onclick="showView(this, 'advances')">ADVANCES</button>
+    <button class="nav-btn" onclick="showView(this, 'leakage')">INCOME LEAKAGE</button>
+    <button class="nav-btn" onclick="showView(this, 'vault')">CASH & VAULT</button>
+    <button class="nav-btn" onclick="showView(this, 'lfar')">LFAR QUESTIONNAIRE</button>
+    <button class="nav-btn" onclick="showView(this, 'moc')">MOC REPORT</button>
+</nav>
+
+<div class="kpi-bar">
+    <div class="kpi"><span>Portfolio</span><div id="kpi-bal">₹0</div></div>
+    <div class="kpi"><span>Provision Gap</span><div id="kpi-gap" style="color:var(--err)">₹0</div></div>
+    <div class="kpi"><span>Vault Status</span><div id="kpi-vault" style="color:var(--ok)">Verified</div></div>
+    <div class="kpi"><span>LFAR Progress</span><div id="kpi-lfar">0%</div></div>
+</div>
+
+<div class="workspace">
+    <div id="v-advances" class="view active">
+        <div class="card">
+            <div class="section-h">Asset Classification & Provisioning <button class="btn btn-p" onclick="add('advances')">+ Add A/c</button></div>
+            <table style="min-width: 1400px;">
+                <thead>
+                    <tr>
+                        <th width="140">A/c Number</th><th width="200">Name</th><th width="120">Balance</th><th width="120">Security</th><th width="110">NPA Date</th><th width="100">Class</th><th width="130">Audit Prov.</th><th width="130">Bank Prov.</th><th width="130">Gap</th><th width="40"></th>
+                    </tr>
+                </thead>
+                <tbody id="adv-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="v-leakage" class="view">
+        <div class="card">
+            <div class="section-h">Income Leakage Audit <button class="btn btn-p" onclick="add('leakage')">+ Add Entry</button></div>
+            <table>
+                <thead>
+                    <tr><th width="180">A/c No</th><th width="300">Nature of Leakage</th><th width="150">Amount (₹)</th><th>Auditor Observations</th><th width="40"></th></tr>
+                </thead>
+                <tbody id="leak-body"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="v-vault" class="view">
+        <div class="card">
+            <div class="section-h">RBI Cash & Vault Verification (Physical)</div>
+            <div id="vault-list"></div>
+        </div>
+    </div>
+
+    <div id="v-lfar" class="view">
+        <div class="card">
+            <div class="section-h">Long Form Audit Report (LFAR) <button class="btn btn-p" onclick="add('lfar')">+ Add Custom Question</button></div>
+            <div style="background:#f1f5f9; padding:8px 15px; display:grid; grid-template-columns: 2fr 100px 3fr 40px; font-weight:bold; color:#64748b;">
+                <span>Audit Question / RBI Requirement</span><span>Status</span><span>Auditor Finding / Answer</span><span></span>
+            </div>
+            <div id="lfar-list"></div>
+        </div>
+    </div>
+
+    <div id="v-moc" class="view">
+        <div id="moc-report" style="background:white; padding:40px; border:1px solid var(--b); font-family:monospace; white-space:pre-wrap; font-size:13px;"></div>
+    </div>
+</div>
+
+<script>
+    const RBI_VAULT = [
+        "Was the physical cash balance verified as of 31st March (closing)?",
+        "Is the cash balance within the limit fixed by the Controlling Authority?",
+        "Are the cash chest keys / vault keys held by two different officials?",
+        "Is the movement of cash recorded in the Cash Movement Register?",
+        "Are soiled and mutilated notes kept separately and exchanged regularly?",
+        "Is the CCTV operational in the cash area and the footage preserved?"
+    ];
+
+    const RBI_LFAR_BASE = [
+        "Whether the branch has correctly identified and classified NPAs as per IRAC norms?",
+        "Whether stock/book debt statements are received on time and updated in the system?",
+        "Whether physical inspection of securities (stocks/machinery) was conducted?",
+        "Whether documentation is complete for all large borrowal accounts (> 2 Crore)?",
+        "Whether the branch has any pending legal/recovery cases in DRT/NCLT?",
+        "Whether interest/charges were correctly applied in the system for all facilities?"
+    ];
+
+    let db = JSON.parse(localStorage.getItem('audit_v17_db')) || {
+        advances: [], leakage: [],
+        vault: RBI_VAULT.map(q => ({ q, s: 'Verified', f: 'Satisfactory' })),
+        lfar: RBI_LFAR_BASE.map(q => ({ q, s: 'Yes', f: '' }))
+    };
+
+    function showView(btn, id) {
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('v-' + id).classList.add('active');
+        if(id === 'moc') renderMOC();
+        render();
+    }
+
+    function add(type) {
+        if(type === 'advances') db.advances.push({acNo:'', name:'', bal:0, sec:0, date:'', bankProv:0});
+        if(type === 'leakage') db.leakage.push({acNo:'', nature:'', amt:0, obs:''});
+        if(type === 'lfar') db.lfar.push({q:'', s:'N/A', f:''});
+        render();
+    }
+
+    function upd(type, i, field, val) {
+        db[type][i][field] = (['bal','sec','bankProv','amt'].includes(field)) ? parseFloat(val) || 0 : val;
+        renderKPIs();
+    }
+
+    function calculate(acc) {
+        let res = { class: 'Standard', prov: 0 };
+        const bal = parseFloat(acc.bal) || 0, sec = parseFloat(acc.sec) || 0;
+        if (!acc.date) { res.prov = bal * 0.004; }
+        else {
+            const months = (new Date('2026-03-31') - new Date(acc.date)) / (1000*60*60*24*30.44);
+            if (months <= 12) res.class = 'Sub-Std';
+            else if (months <= 24) res.class = 'D-1';
+            else if (months <= 48) res.class = 'D-2';
+            else res.class = 'D-3';
+            const unsec = Math.max(0, bal - sec);
+            const secPart = bal - unsec;
+            if (res.class === 'Sub-Std') res.prov = (secPart * 0.15) + (unsec * 0.25);
+            else if (res.class === 'D-1') res.prov = (secPart * 0.25) + unsec;
+            else if (res.class === 'D-2') res.prov = (secPart * 0.40) + unsec;
+            else res.prov = bal;
+        }
+        res.gap = Math.max(0, res.prov - (parseFloat(acc.bankProv) || 0));
+        return res;
+    }
+
+    function render() {
+        // Advances
+        document.getElementById('adv-body').innerHTML = db.advances.map((a, i) => {
+            const r = calculate(a);
+            return `<tr>
+                <td><input class="cell" value="${a.acNo}" onchange="upd('advances',${i},'acNo',this.value)"></td>
+                <td><input class="cell" value="${a.name}" onchange="upd('advances',${i},'name',this.value)"></td>
+                <td><input class="cell" type="number" value="${a.bal}" onchange="upd('advances',${i},'bal',this.value)"></td>
+                <td><input class="cell" type="number" value="${a.sec}" onchange="upd('advances',${i},'sec',this.value)"></td>
+                <td><input class="cell" type="date" value="${a.date}" onchange="upd('advances',${i},'date',this.value)"></td>
+                <td class="read-only">${r.class}</td><td class="read-only">₹${r.prov.toFixed(0)}</td>
+                <td><input class="cell" type="number" value="${a.bankProv}" onchange="upd('advances',${i},'bankProv',this.value)"></td>
+                <td class="read-only" style="color:red; font-weight:bold;">₹${r.gap.toFixed(0)}</td>
+                <td><button onclick="del('advances',${i})" style="border:none;background:none;cursor:pointer">❌</button></td>
+            </tr>`;
+        }).join('');
+
+        // Leakage
+        document.getElementById('leak-body').innerHTML = db.leakage.map((l, i) => `<tr>
+            <td><input class="cell" value="${l.acNo}" onchange="upd('leakage',${i},'acNo',this.value)"></td>
+            <td><input class="cell" value="${l.nature}" onchange="upd('leakage',${i},'nature',this.value)"></td>
+            <td><input class="cell" type="number" value="${l.amt}" onchange="upd('leakage',${i},'amt',this.value)"></td>
+            <td><input class="cell" value="${l.obs}" onchange="upd('leakage',${i},'obs',this.value)"></td>
+            <td><button onclick="del('leakage',${i})" style="border:none;background:none;cursor:pointer">❌</button></td>
+        </tr>`).join('');
+
+        // Vault & LFAR
+        renderModule('vault', 'vault-list');
+        renderModule('lfar', 'lfar-list');
+        renderKPIs();
+    }
+
+    function renderModule(type, id) {
+        document.getElementById(id).innerHTML = db[type].map((x, i) => `
+            <div class="lfar-row">
+                ${type === 'lfar' && i >= RBI_LFAR_BASE.length 
+                    ? `<input class="cell" value="${x.q}" onchange="upd('${type}',${i},'q',this.value)" placeholder="Enter custom question...">`
+                    : `<span style="font-weight:600; color:#334155">${x.q}</span>`
+                }
+                <select class="cell" onchange="upd('${type}',${i},'s',this.value)">
+                    <option ${x.s=='Yes'||x.s=='Verified'?'selected':''}>Yes</option>
+                    <option ${x.s=='No'||x.s=='Pending'?'selected':''}>No</option>
+                    <option ${x.s=='N/A'?'selected':''}>N/A</option>
+                </select>
+                <input class="cell" value="${x.f}" onchange="upd('${type}',${i},'f',this.value)" placeholder="Enter audit finding...">
+                <button onclick="del('${type}',${i})" style="border:none;background:none;cursor:pointer">❌</button>
+            </div>
+        `).join('');
+    }
+
+    function renderKPIs() {
+        let tBal = 0, tGap = 0;
+        db.advances.forEach(a => { const r = calculate(a); tBal += a.bal; tGap += r.gap; });
+        const lfarProg = (db.lfar.filter(x => x.f.trim() !== "").length / db.lfar.length) * 100;
+        document.getElementById('kpi-bal').innerText = '₹' + (tBal/100000).toFixed(2) + ' L';
+        document.getElementById('kpi-gap').innerText = '₹' + tGap.toLocaleString();
+        document.getElementById('kpi-lfar').innerText = lfarProg.toFixed(0) + '%';
+    }
+
+    function del(t, i) { db[t].splice(i, 1); render(); }
+
+    function renderMOC() {
+        let txt = "MEMORANDUM OF CHANGES (MOC) - FY 2025-26\n============================================\n\n";
+        db.advances.forEach(a => {
+            const r = calculate(a);
+            if(r.gap > 1) txt += `ADVANCES [A/c ${a.acNo}]: ${a.name}\n- Shortfall in Provision: ₹${r.gap.toLocaleString()}\n- Audit Class: ${r.class} (Bank Prov: ₹${a.bankProv})\n\n`;
+        });
+        db.leakage.forEach(l => { if(l.amt > 0) txt += `INCOME LEAKAGE [A/c ${l.acNo}]:\n- Amount: ₹${l.amt.toLocaleString()} | Obs: ${l.obs}\n\n`; });
+        
+        txt += "LFAR CRITICAL FINDINGS:\n-----------------------\n";
+        db.lfar.forEach(q => { if(q.f.trim() !== "") txt += `- Q: ${q.q}\n  Ans: ${q.f}\n`; });
+        
+        document.getElementById('moc-report').innerText = txt;
+    }
+
+    function saveData() { localStorage.setItem('audit_v17_db', JSON.stringify(db)); alert("SBA Workpapers Saved Successfully."); }
+    window.onload = () => { render(); };
+</script>
+</body>
+</html>
